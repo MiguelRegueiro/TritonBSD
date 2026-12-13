@@ -121,6 +121,11 @@ fi
 echo
 echo "You are in the TritonBSD live shell."
 echo "Run triton-install to start the installer."
+# The FreeBSD kernel console supports basic ANSI, but renders the installer's
+# extended colour sequences as text. Graphical terminals have their own session.
+case "$(tty 2>/dev/null || true)" in
+    /dev/console|/dev/ttyv*) export NO_COLOR=1 ;;
+esac
 if command -v fish >/dev/null 2>&1; then
     export HOME=/home/triton
     export USER=triton
