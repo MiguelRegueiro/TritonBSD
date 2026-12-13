@@ -34,14 +34,15 @@ if [ "$(id -u)" -eq 0 ]; then
             tar -C "$template" -cf - . 2>> "$LOG" | tar -C /home/triton -xpf - 2>> "$LOG" || true
         fi
     fi
-    mkdir -p \
-        /tmp/trt \
+    # The template already contains user-owned files. Only set ownership on
+    # these directories so a desktop restart does not copy up the app store.
+    install -d -o triton -g triton -m 0700 \
+        /home/triton/.cache \
         /home/triton/.cache/hyprland \
         /home/triton/.cache/hyprland/crashreports \
+        /home/triton/.local \
         /home/triton/.local/state \
         /home/triton/.local/share
-    chown -R triton:triton /home/triton /tmp/trt 2>/dev/null || true
-    chmod 700 /tmp/trt /home/triton/.cache /home/triton/.local/state /home/triton/.local/share 2>/dev/null || true
 
     flatpak_store=/usr/local/share/triton/live-flatpak-store
     flatpak_live_home=/home/triton/.local/share/freebsd-flatpak
