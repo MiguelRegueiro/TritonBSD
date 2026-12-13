@@ -55,6 +55,17 @@ service powerd onestart >> "$LOG" 2>&1 || true
 
 # Keep a panic visible even when the compositor can't start.
 sysctl kern.panic_reboot_wait_time=-1 >> "$LOG" 2>&1 || true
+# devmatch has attached the hardware by this point. Create the interface the
+# desktop expects from the first wireless device that can provide it.
+if ! ifconfig wlan0 >/dev/null 2>&1; then
+    for device in $(sysctl -n net.wlan.devices 2>/dev/null); do
+        if ifconfig wlan0 create wlandev "$device" >> "$LOG" 2>&1; then
+            ifconfig wlan0 up >> "$LOG" 2>&1
+            break
+        fi
+    done
+fi
+
 service hcsecd onestart >> "$LOG" 2>&1 || true
 service bthidd onestart >> "$LOG" 2>&1 || true
 

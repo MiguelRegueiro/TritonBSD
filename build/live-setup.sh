@@ -239,16 +239,14 @@ sysrc -f "$ROOT/etc/rc.conf" devfs_system_ruleset=10
 sysrc -f "$ROOT/etc/rc.conf" powerd_enable=YES
 sysrc -f "$ROOT/etc/rc.conf" powerd_flags='-a hiadaptive -b adaptive -n adaptive'
 sysrc -f "$ROOT/etc/rc.conf" kld_list="i915kms acpi_video ng_ubt ng_hci ng_l2cap ng_btsocket ext2fs fusefs"
-sysrc -f "$ROOT/etc/rc.conf" wlans_rtw880=wlan0
-sysrc -f "$ROOT/etc/rc.conf" create_args_wlan0="country ES regdomain ETSI"
 # Automatically request DHCP for dynamically named wired adapters such as ue0.
 # wlan0 keeps its explicit live configuration below and does not use this fallback.
 sysrc -f "$ROOT/etc/rc.conf" ifconfig_DEFAULT="DHCP"
 sysrc -f "$ROOT/etc/rc.conf" background_dhclient=YES
 sysrc -f "$ROOT/etc/rc.conf" defaultroute_delay=0
 # The installed system uses "WPA SYNCDHCP", but the live image has no
-# persistent /etc/wpa_supplicant.conf. Bring the clone up for scanning and let
-# the desktop's FreeBSD helper manage wpa_supplicant and DHCP.
+# persistent /etc/wpa_supplicant.conf. The live handoff brings up the clone
+# for scanning and the desktop's FreeBSD helper handles association and DHCP.
 sysrc -f "$ROOT/etc/rc.conf" ifconfig_wlan0="up"
 sysrc -f "$ROOT/etc/rc.conf" hcsecd_enable=YES
 sysrc -f "$ROOT/etc/rc.conf" bthidd_enable=YES
@@ -263,6 +261,7 @@ printf '%s\n' 'hint.hwpstate_intel.0.disabled="1"' >> "$ROOT/boot/loader.conf"
 rm -f "$ROOT/etc/resolv.conf"
 ln -s /tmp/resolv.conf "$ROOT/etc/resolv.conf"
 
+"$PROJECT_DIR/build/install-live-icons.sh" "$ROOT" "$ROOT$DESKTOP_DEST" "$SOURCE_WORK"
 "$PROJECT_DIR/build/configure-live-boot.sh" "$ROOT"
 
 TEMPLATE="$ROOT/usr/local/share/triton/live-home-template"
