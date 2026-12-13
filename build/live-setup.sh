@@ -83,6 +83,8 @@ HOME="$SOURCE_WORK" TRITON_DESKTOP_DIR="$ROOT$DESKTOP_DEST" \
     "$ROOT$DESKTOP_DEST/desktop/platforms/freebsd/.local/bin/triton-freebsd-build-hardware"
 patch -d "$ROOT$DESKTOP_DEST" -p0 --forward --batch \
     < "$PROJECT_DIR/build/patches/triton-desktop-prebuilt-hardware.patch"
+patch -d "$ROOT$DESKTOP_DEST" -p0 --forward --batch \
+    < "$PROJECT_DIR/build/patches/triton-desktop-live-session.patch"
 
 # Keep the development-only Rust toolchain on the builder. The live image
 # carries the compiled installer and hardware bridge.
@@ -233,6 +235,8 @@ sysrc -f "$ROOT/etc/rc.conf" create_args_wlan0="country ES regdomain ETSI"
 # Automatically request DHCP for dynamically named wired adapters such as ue0.
 # wlan0 keeps its explicit live configuration below and does not use this fallback.
 sysrc -f "$ROOT/etc/rc.conf" ifconfig_DEFAULT="DHCP"
+sysrc -f "$ROOT/etc/rc.conf" background_dhclient=YES
+sysrc -f "$ROOT/etc/rc.conf" defaultroute_delay=0
 # The installed system uses "WPA SYNCDHCP", but the live image has no
 # persistent /etc/wpa_supplicant.conf. Bring the clone up for scanning and let
 # the desktop's FreeBSD helper manage wpa_supplicant and DHCP.

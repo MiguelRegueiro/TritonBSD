@@ -110,6 +110,9 @@ wait_for_drm() {
 log "==== Triton GPU preflight $(date) ===="
 
 if has_drm_card; then
+    if [ "$LOAD_MODULES" -eq 1 ] && [ "$(id -u)" -eq 0 ]; then
+        apply_devfs_rules
+    fi
     log "DRM/KMS device found before module probing."
     show_diagnostics
     exit 0
@@ -130,14 +133,12 @@ if [ "$LOAD_MODULES" -eq 1 ]; then
             fi
         done
 
-        apply_devfs_rules
+        if wait_for_drm; then
+            log "DRM/KMS device ready."
+            show_diagnostics
+            exit 0
+        fi
     fi
-fi
-
-if wait_for_drm; then
-    log "DRM/KMS device ready."
-    show_diagnostics
-    exit 0
 fi
 
 log "No DRM/KMS GPU is available, so Hyprland cannot start."

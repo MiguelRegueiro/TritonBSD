@@ -46,32 +46,11 @@ chmod 664 "$LOG" 2>/dev/null || true
     echo "Preparing writable runtime paths"
 } >> "$LOG" 2>&1
 
-prepare_live_home() {
-    template=/usr/local/share/triton/live-home-template
-    if ! mount | grep -q ' on /home/triton '; then
-        echo "Preparing writable live home" >> "$LOG"
-        mdmfs -s 1024m -p 0755 -w triton:triton auto /home/triton >> "$LOG" 2>&1 || \
-            echo "Warning: failed to mount writable /home/triton" >> "$LOG"
-        if mount | grep -q ' on /home/triton ' && [ -d "$template" ]; then
-            tar -C "$template" -cf - . 2>> "$LOG" | tar -C /home/triton -xpf - 2>> "$LOG" || true
-        fi
-    fi
-    mkdir -p \
-        /tmp/triton-runtime \
-        /home/triton/.cache/hyprland \
-        /home/triton/.cache/hyprland/crashreports \
-        /home/triton/.local/state \
-        /home/triton/.local/share
-    chown -R triton:triton /home/triton /tmp/triton-runtime 2>/dev/null || true
-    chmod 700 /tmp/triton-runtime /home/triton/.cache /home/triton/.local/state /home/triton/.local/share 2>/dev/null || true
-}
-
 mkdir -p /tmp/install_etc /tmp/triton-runtime 2>/dev/null || true
 [ -f /tmp/resolv.conf ] || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /tmp/resolv.conf
-prepare_live_home
 
-service dbus onestart >> "$LOG" 2>&1 || true
-service seatd onestart >> "$LOG" 2>&1 || true
+echo "Preparing the TritonBSD live desktop."
+echo "Startup log: $LOG"
 service powerd onestart >> "$LOG" 2>&1 || true
 
 # Keep a panic visible even when the compositor can't start.
@@ -81,27 +60,9 @@ if [ -f /usr/local/share/triton/live-debug-ssh ]; then
         echo "Failed to start Triton live SSH; see $LOG" >&2
 fi
 
-for module in \
-    ext2fs \
-    fusefs \
-    ng_ubt ng_hci ng_l2cap ng_btsocket; do
-    kldload -n "$module" >> "$LOG" 2>&1 || true
-done
-
-# rc.conf creates the rtw88 wlan for scanning. The desktop's privileged
-# helper manages wpa_supplicant and DHCP using the writable live Wi-Fi mount.
-
 service hcsecd onestart >> "$LOG" 2>&1 || true
 service bthidd onestart >> "$LOG" 2>&1 || true
 
-if [ -x /usr/local/sbin/triton-gpu-preflight ]; then
-    /usr/local/sbin/triton-gpu-preflight --load >> "$LOG" 2>&1 || true
-fi
-
-clear
-echo "TritonBSD live environment"
-echo
-echo "Starting the Triton desktop on ttyv0."
 if [ -f /usr/local/share/triton/live-debug-ssh ]; then
     echo "Debug SSH: triton@<live-ip> (password: triton)"
 fi
@@ -222,6 +183,8 @@ export XDG_SESSION_DESKTOP=Hyprland
 export XDG_CURRENT_DESKTOP=Hyprland
 export XDG_SESSION_ID="${XDG_SESSION_ID:-triton-live}"
 export QT_QPA_PLATFORM=wayland
+export TRITON_DEFAULT_MONITOR_SCALE="${TRITON_DEFAULT_MONITOR_SCALE:-1}"
+export TRITON_WORKSPACE_CJK_FONT="${TRITON_WORKSPACE_CJK_FONT:-Noto Sans CJK KR}"
 export MOZ_ENABLE_WAYLAND=1
 export XCURSOR_THEME="${XCURSOR_THEME:-Bibata-Modern-Classic}"
 export XCURSOR_SIZE="${XCURSOR_SIZE:-24}"

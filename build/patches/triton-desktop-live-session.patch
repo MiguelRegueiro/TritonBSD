@@ -1,0 +1,36 @@
+--- compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper
++++ compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper
+@@ -57 +57,5 @@
+-wallpaper=$(realpath -e -- "$wallpaper")
++if [[ ! -f "$wallpaper" ]]; then
++    printf 'Wallpaper file does not exist: %s\n' "$wallpaper" >&2
++    exit 2
++fi
++wallpaper=$(realpath -- "$wallpaper")
+@@ -68,2 +71,0 @@
+-printf '%s\n' "$wallpaper" > "$state"
+-
+@@ -71 +73,2 @@
+-    hyprpaper 9>&- >/dev/null 2>&1 &
++    wallpaper_log="${XDG_RUNTIME_DIR:-$state_dir}/triton-hyprpaper.log"
++    hyprpaper 9>&- >"$wallpaper_log" 2>&1 &
+@@ -81 +84,5 @@
+-hyprctl hyprpaper wallpaper ",$wallpaper"
++if ! reply=$(hyprctl hyprpaper wallpaper ",$wallpaper") || [[ "$reply" != ok ]]; then
++    printf 'Hyprpaper could not apply the wallpaper: %s\n' "$reply" >&2
++    exit 1
++fi
++printf '%s\n' "$wallpaper" > "$state"
+--- compositors/hyprland/hypr/.config/hypr/conf/monitors.lua
++++ compositors/hyprland/hypr/.config/hypr/conf/monitors.lua
+@@ -14 +14,2 @@
+-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
++local default_scale = tonumber(os.getenv("TRITON_DEFAULT_MONITOR_SCALE"))
++hl.monitor({ output = "", mode = "preferred", position = "auto", scale = default_scale or "auto" })
+--- desktop/quickshell/.config/quickshell/bar/WorkspaceStrip.qml
++++ desktop/quickshell/.config/quickshell/bar/WorkspaceStrip.qml
+@@ -16,0 +17 @@
++    readonly property string cjkFont: Quickshell.env("TRITON_WORKSPACE_CJK_FONT") || ""
+@@ -91 +92 @@
+-            font.family: Theme.fontUi
++            font.family: wsRow.cjkFont && /^[一二三四五六七八九十]+$/.test(text) ? wsRow.cjkFont : Theme.fontUi
