@@ -5,11 +5,13 @@ PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 REPO=${TRITON_GITHUB_REPO:-MiguelRegueiro/TritonBSD}
 OUT_DIR=
 BOOT=0
+DRAFT=0
 TAG=
 
 usage() {
-    echo 'Usage: download-live-release.sh [--boot] [--repo OWNER/NAME] [--out DIR] RELEASE_TAG'
+    echo 'Usage: download-live-release.sh [--boot] [--draft] [--repo OWNER/NAME] [--out DIR] RELEASE_TAG'
     echo 'Verify and decompress a TritonBSD GitHub Release image. --boot starts QEMU.'
+    echo 'Use --draft for an unpublished release with an authenticated GitHub CLI.'
 }
 
 fail() {
@@ -21,6 +23,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
         --boot) BOOT=1 ;;
+        --draft) DRAFT=1 ;;
         --repo|--out)
             [ "$#" -ge 2 ] || fail "$1 requires a value"
             case "$1" in --repo) REPO=$2 ;; --out) OUT_DIR=$2 ;; esac
@@ -39,7 +42,12 @@ if ! printf '%s\n' "$REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
     fail "Expected --repo OWNER/NAME"
 fi
 OUT_DIR=${OUT_DIR:-$PROJECT_DIR/artifacts/$TAG}
-for program in curl xz; do
+if [ "$DRAFT" -eq 1 ]; then
+    client=gh
+else
+    client=curl
+fi
+for program in "$client" xz; do
     command -v "$program" >/dev/null 2>&1 || fail "Required program is missing: $program"
 done
 if command -v sha256sum >/dev/null 2>&1; then
@@ -61,7 +69,22 @@ trap 'rmdir "$WORK/lock"' EXIT
 trap 'exit 1' HUP INT TERM
 
 BASE=https://github.com/$REPO/releases/download/$TAG
-curl -fLsS --retry 3 "$BASE/SHA256SUMS" -o "$WORK/SHA256SUMS"
+fetch_asset() {
+    if [ "$DRAFT" -eq 1 ]; then
+        gh release download "$TAG" --repo "$REPO" --pattern "$1" --output "$2" --clobber
+    else
+        url="$BASE/$1"
+        destination=$2
+        if [ "${3:-}" = resume ]; then
+            set -- -C -
+        else
+            set --
+        fi
+        curl -fLsS --retry 3 "$@" "$url" -o "$destination"
+    fi
+}
+
+fetch_asset SHA256SUMS "$WORK/SHA256SUMS"
 
 # Validate names and ordering before using any manifest entry as a local path.
 awk '
@@ -87,7 +110,7 @@ download_asset() {
         rm -f "$WORK/$asset"
     fi
     if [ ! -f "$WORK/$asset.download" ] || [ "$(sha256_file "$WORK/$asset.download")" != "$expected" ]; then
-        curl -fL --retry 3 -C - "$BASE/$asset" -o "$WORK/$asset.download"
+        fetch_asset "$asset" "$WORK/$asset.download" resume
     fi
     if [ "$(sha256_file "$WORK/$asset.download")" != "$expected" ]; then
         rm -f "$WORK/$asset.download"

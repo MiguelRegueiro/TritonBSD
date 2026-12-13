@@ -106,7 +106,7 @@ jobs:
             if [[ "$PUBLISH" == true ]]; then
               printf 'Download and verify the USB image with `./scripts/download-live-release.sh %s`.\n' "$tag"
             else
-              printf 'Download the draft assets with `gh release download %s --repo %s`.\n' "$tag" "$GITHUB_REPOSITORY"
+              printf 'Download and verify the draft image with `./scripts/download-live-release.sh --draft --repo %s %s`.\n' "$GITHUB_REPOSITORY" "$tag"
             fi
           } > release-notes.md
           release_url=$(gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --draft \

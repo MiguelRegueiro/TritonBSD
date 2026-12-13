@@ -12,6 +12,13 @@ Each release includes `SHA256SUMS` and either one compressed memstick
 `TritonBSD-15.1-RELEASE-amd64-live-memstick.img.xz` or numbered parts if the
 compressed image exceeds the release asset limit.
 
+For a draft release, use an authenticated GitHub CLI. Pass the release name
+shown in the build summary.
+
+```sh
+./scripts/download-live-release.sh --draft RELEASE_TAG
+```
+
 For a public prerelease, use:
 
 ```sh
@@ -22,7 +29,7 @@ Substitute the tag shown on the release page. The downloader verifies the
 assets, reassembles split images, and writes the flashable `.img` in
 `artifacts/<release-tag>/`. Public release downloads work without a GitHub
 login. Add `--boot` for QEMU, or write the verified `.img` to a USB drive of
-at least 16 GB with your usual imaging tool.
+at least 32 GB with your usual imaging tool.
 
 Use QEMU to check boot, the live shell fallback, and read-only installer disk
 discovery. Test Hyprland, Quickshell, graphics, Wi-Fi, sound, and portals on

@@ -49,7 +49,7 @@ It sets:
 ```text
 TRITON_WITH_LIVE_DESKTOP=1
 TRITON_IMAGE_FLAVOR=live
-TRITON_IMAGE_SIZE=12G
+TRITON_IMAGE_SIZE=20G
 ```
 
 Expected first artifact:
