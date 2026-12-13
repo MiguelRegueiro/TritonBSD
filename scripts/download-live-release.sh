@@ -102,13 +102,14 @@ else
     if [ "$(wc -l < "$WORK/SHA256SUMS")" -eq 1 ]; then
         download_asset "$IMAGE_XZ" "$IMAGE_HASH"
     else
+        : > "$WORK/$IMAGE_XZ"
         {
             read -r hash asset
             while read -r hash asset; do
                 download_asset "$asset" "$hash"
+                cat "$WORK/$asset" >> "$WORK/$IMAGE_XZ"
             done
         } < "$WORK/SHA256SUMS"
-        cat "$WORK/$IMAGE_XZ".part-[0-9][0-9][0-9] > "$WORK/$IMAGE_XZ"
         [ "$(sha256_file "$WORK/$IMAGE_XZ")" = "$IMAGE_HASH" ] || fail "Reassembled image checksum mismatch"
     fi
     mv "$WORK/$IMAGE_XZ" "$IMAGE_XZ"

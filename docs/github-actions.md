@@ -11,7 +11,7 @@ Each release includes `SHA256SUMS` and either one compressed memstick
 compressed image exceeds the release asset limit.
 
 ```sh
-./scripts/download-live-release.sh live-<run-id>-<attempt>
+./scripts/download-live-release.sh RELEASE_TAG
 ```
 
 Substitute the tag shown on the release page. The downloader verifies the
@@ -22,6 +22,6 @@ at least 16 GB with your usual imaging tool.
 
 Use QEMU to check boot, the live shell fallback, and read-only installer disk
 discovery. Test Hyprland, Quickshell, graphics, Wi-Fi, sound, and portals on
-physical hardware. The existing QEMU setup can reach the live shell even when
-the guest has no DRM/KMS device for Hyprland. The current installer supports
-previewing an installation plan.
+physical hardware. The live desktop unlock password is `triton`. QEMU can
+reach the live shell even when the guest has no DRM/KMS device for Hyprland.
+The installer supports previewing an installation plan.

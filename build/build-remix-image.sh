@@ -119,10 +119,6 @@ if [ "$WITH_LIVE_DESKTOP" = "1" ]; then
 fi
 mount -o noatime "$ROOT_PART" "$MNT"
 
-if [ "$WITH_LIVE_DESKTOP" = "1" ]; then
-    "$PROJECT_DIR/build/install-patched-live-kernel.sh" "$MNT"
-fi
-
 echo "Applying Triton overlay"
 tar -C "$PROJECT_DIR/build/overlay" -cf - . | tar -C "$MNT" -xpf -
 
@@ -136,6 +132,7 @@ cp "$PROJECT_DIR/docs/how-it-works.md" "$MNT/usr/local/share/triton/docs/how-it-
 
 if [ "$WITH_LIVE_DESKTOP" = "1" ]; then
     "$PROJECT_DIR/build/live-setup.sh" "$MNT"
+    "$PROJECT_DIR/build/install-patched-live-kernel.sh" "$MNT"
     cp "$MNT/usr/local/share/triton/desktop-commit.txt" "$WORK_DIR/desktop-commit.txt"
 fi
 

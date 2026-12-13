@@ -287,7 +287,7 @@ if [ ! -r "$CONFIG" ]; then
     exit 78
 fi
 
-exec ck-launch-session dbus-run-session start-hyprland -- --config "$CONFIG"
+exec ck-launch-session dbus-run-session start-hyprland -- --config /usr/local/share/triton/live-hyprland.lua
 EOF
 chmod 755 "$TRITON_HOME/.start-hyprland"
 

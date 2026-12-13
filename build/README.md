@@ -75,7 +75,6 @@ These are different:
 Do not use FreeBSD `main` for TritonBSD unless you intentionally want an
 unstable CURRENT-based image.
 
-
 ## Build the live memstick locally
 
 On FreeBSD 15.1 amd64, install Git and Rust. Build the installer as your

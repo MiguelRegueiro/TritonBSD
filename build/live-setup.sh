@@ -143,16 +143,12 @@ else
     chroot "$ROOT" /usr/sbin/pw usermod triton -s "$TRITON_SHELL"
 fi
 
-# Give the console account a valid password hash. Network diagnostics with a
-# known password are only enabled on explicitly requested local builds.
+# The local credential also lets the live user unlock the desktop.
+printf '%s\n' triton | chroot "$ROOT" /usr/sbin/pw usermod triton -h 0
 DEBUG_SSH_MARKER="$ROOT/usr/local/share/triton/live-debug-ssh"
 if [ "$DEBUG_SSH" = 1 ]; then
-    printf '%s\n' triton | chroot "$ROOT" /usr/sbin/pw usermod triton -h 0
     install -o root -g wheel -m 0444 /dev/null "$DEBUG_SSH_MARKER"
 else
-    LIVE_PASSWORD=$(openssl rand -hex 32)
-    printf '%s\n' "$LIVE_PASSWORD" | chroot "$ROOT" /usr/sbin/pw usermod triton -h 0
-    unset LIVE_PASSWORD
     rm -f "$DEBUG_SSH_MARKER"
 fi
 
@@ -202,6 +198,7 @@ if ! grep -Fxq "$WIFI_MOUNT" "$ROOT/etc/fstab"; then
 fi
 
 echo "Enabling live desktop services"
+sysrc -f "$ROOT/etc/rc.conf" sshd_enable=NO
 sysrc -f "$ROOT/etc/rc.conf" dbus_enable=NO
 sysrc -f "$ROOT/etc/rc.conf" seatd_enable=NO
 sysrc -f "$ROOT/etc/rc.conf" devfs_enable=YES
@@ -216,7 +213,7 @@ sysrc -f "$ROOT/etc/rc.conf" create_args_wlan0="country ES regdomain ETSI"
 sysrc -f "$ROOT/etc/rc.conf" ifconfig_DEFAULT="DHCP"
 # The installed system uses "WPA SYNCDHCP", but the live image has no
 # persistent /etc/wpa_supplicant.conf. Bring the clone up for scanning and let
-# QuickShell own the writable runtime supplicant config and DHCP lifecycle.
+# the desktop's FreeBSD helper manage wpa_supplicant and DHCP.
 sysrc -f "$ROOT/etc/rc.conf" ifconfig_wlan0="up"
 sysrc -f "$ROOT/etc/rc.conf" hcsecd_enable=YES
 sysrc -f "$ROOT/etc/rc.conf" bthidd_enable=YES

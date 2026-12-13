@@ -43,6 +43,7 @@ jobs:
             export TRITON_WITH_LIVE_DESKTOP=1
             export TRITON_IMAGE_FLAVOR=live
             export TRITON_IMAGE_SIZE=12G
+            export TRITON_LIVE_DEBUG_SSH=0
             export ARTIFACT_DIR="$project_dir/artifacts"
             freebsd-version
             df -h /var/tmp
