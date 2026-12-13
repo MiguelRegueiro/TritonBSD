@@ -9,6 +9,10 @@ installation experience.
 The current base is FreeBSD 15.1-RELEASE, built from the `releng/15.1` source
 branch.
 
+## Download
+
+Download the USB test image from [GitHub Releases](https://github.com/MiguelRegueiro/TritonBSD/releases). See the [live image guide](docs/github-actions.md) for checksum verification and QEMU testing.
+
 ## Status
 
 TritonBSD currently boots into a working live desktop with Hyprland,

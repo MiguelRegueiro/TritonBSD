@@ -136,6 +136,7 @@ cp "$PROJECT_DIR/docs/how-it-works.md" "$MNT/usr/local/share/triton/docs/how-it-
 
 if [ "$WITH_LIVE_DESKTOP" = "1" ]; then
     "$PROJECT_DIR/build/live-setup.sh" "$MNT"
+    cp "$MNT/usr/local/share/triton/desktop-commit.txt" "$WORK_DIR/desktop-commit.txt"
 fi
 
 sync
@@ -146,5 +147,8 @@ MD=""
 echo "Compressing artifact"
 xz -T0 -6 "$TRITON_IMAGE"
 cp "$TRITON_IMAGE_XZ" "$ARTIFACT_DIR/$TRITON_IMAGE_XZ"
+if [ "$WITH_LIVE_DESKTOP" = "1" ]; then
+    cp "$WORK_DIR/desktop-commit.txt" "$ARTIFACT_DIR/desktop-commit.txt"
+fi
 
 echo "Created $ARTIFACT_DIR/$TRITON_IMAGE_XZ"

@@ -1,18 +1,6 @@
 # Triton Desktop
 
-This directory will hold the installable Triton desktop skeleton.
-
-Initial source:
-
-```text
-/home/regueiro/regueiro-hyprland origin/freebsd
-```
-
-The desktop package should install reusable config into:
-
-```text
-/usr/local/share/triton/skel
-```
-
-The installer then copies that skeleton into the created user's home directory.
-
+Live images deploy the pinned FreeBSD configuration from
+[triton-desktop](https://github.com/MiguelRegueiro/triton-desktop)
+with its configuration installer. The pinned revision and local build
+overrides are documented in the [build notes](../build/README.md).

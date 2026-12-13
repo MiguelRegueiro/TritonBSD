@@ -4,52 +4,89 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    permissions:
+      contents: write
 
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
-      - name: Download verified installer for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p installer/dist
-          run_id=$(gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
-          [ -n "$run_id" ] || {
-            echo "No successful CI installer artifact exists for $GITHUB_SHA" >&2
-            exit 1
-          }
-          gh run download "$run_id" --name "triton-installer-freebsd-amd64-$GITHUB_SHA" --dir installer/dist
-          chmod 755 installer/dist/triton-installer-ui
-          file installer/dist/triton-installer-ui | grep -q 'FreeBSD.*x86-64\|x86-64.*FreeBSD'
-
-      - name: Build TritonBSD live desktop memstick in FreeBSD VM
+      - name: Build installer and live memstick in FreeBSD VM
         uses: vmactions/freebsd-vm@83b151f58c6047089f4c80eb5ba2039d158ce093 # v1
         with:
           release: "15.1"
           usesh: true
           sync: rsync
+          copyback: true
           mem: 8192
           cpu: 4
+          prepare: |
+            pkg install -y git rust
           run: |
+            set -eu
+            project_dir=$PWD
+            scratch=$(mktemp -d /var/tmp/triton-image.XXXXXX)
+            trap 'rm -rf "$scratch"' EXIT
+            trap 'exit 1' HUP INT TERM
+            export TRITON_INSTALLER_TARGET_DIR="$scratch/installer-target"
+            export TRITON_INSTALLER_BINARY="$scratch/triton-installer-ui"
+            export TRITON_KERNEL_WORK_DIR="$scratch/kernel"
+            export WORK_DIR="$scratch/remix"
             export TRITON_WITH_LIVE_DESKTOP=1
             export TRITON_IMAGE_FLAVOR=live
             export TRITON_IMAGE_SIZE=12G
+            export ARTIFACT_DIR="$project_dir/artifacts"
             freebsd-version
-            uname -a
+            df -h /var/tmp
+            ./build/build-installer.sh "$TRITON_INSTALLER_BINARY"
+            ./build/test-installer-layout.sh
             ./build/build-remix-image.sh
 
-      - name: Upload image artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: tritonbsd-live-memstick
-          path: artifacts/*-live-memstick.img.xz
-          if-no-files-found: error
-          retention-days: 7
+      - name: Verify and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd artifacts
+          shopt -s nullglob
+          images=(TritonBSD-*-amd64-live-memstick.img.xz)
+          if (( ${#images[@]} != 1 )); then
+            echo "Expected exactly one compressed live memstick" >&2
+            exit 1
+          fi
+          image=${images[0]}
+          xz -t "$image"
+          sha256sum "$image" > SHA256SUMS
+          assets=(SHA256SUMS)
+          if (( $(stat -c %s "$image") >= 2147483648 )); then
+            split -b 1900M -d -a 3 "$image" "$image.part-"
+            parts=("$image".part-*)
+            sha256sum "${parts[@]}" >> SHA256SUMS
+            assets+=("${parts[@]}")
+          else
+            assets+=("$image")
+          fi
+
+          tag="live-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          desktop_commit=$(cat desktop-commit.txt)
+          if [[ ! $desktop_commit =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Missing or invalid Triton Desktop commit" >&2
+            exit 1
+          fi
+          {
+            printf 'TritonBSD commit: `%s`\n\n' "$GITHUB_SHA"
+            printf 'Triton Desktop commit: [`%s`](https://github.com/MiguelRegueiro/triton-desktop/commit/%s)\n\n' "$desktop_commit" "$desktop_commit"
+            printf 'Download and verify the USB image with `./scripts/download-live-release.sh %s`.\n' "$tag"
+          } > release-notes.md
+          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --draft \
+            --prerelease --latest=false --title "TritonBSD live test $tag" --notes-file release-notes.md
+          gh release edit "$tag" --draft=false
+          printf '### [Download the live image](%s/%s/releases/tag/%s)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"

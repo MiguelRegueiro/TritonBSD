@@ -53,8 +53,8 @@ The overlay contains static image configuration:
 For live desktop images, `build/install-installer.sh` installs the stable
 `/usr/local/bin/triton-install` entry point, commit-matched Rust UI, fixed model
 bridge, shell model, and demo fixture under `/usr/local/libexec/triton` and
-`/usr/local/share/triton`. The manual live-image workflow requires the verified
-installer artifact produced by CI for the same commit.
+`/usr/local/share/triton`. The manual [live-image workflow](../docs/github-actions.md) builds and verifies the installer
+from the image build’s checkout before staging it.
 
 The remaining image work includes:
 
@@ -75,3 +75,26 @@ These are different:
 Do not use FreeBSD `main` for TritonBSD unless you intentionally want an
 unstable CURRENT-based image.
 
+
+## Build the live memstick locally
+
+On FreeBSD 15.1 amd64, install Git and Rust. Build the installer as your
+regular user, then run the remix as root with the live options.
+
+```sh
+./build/build-installer.sh
+./build/test-installer-layout.sh
+doas env TRITON_WITH_LIVE_DESKTOP=1 TRITON_IMAGE_FLAVOR=live \
+    TRITON_IMAGE_SIZE=12G ./build/build-remix-image.sh
+```
+
+The output is under `artifacts/`. The desktop commit is pinned in
+`build/triton.env` and recorded in the image. To use your local
+`~/triton-desktop` checkout on the builder, pass
+`TRITON_DESKTOP_SOURCE=/absolute/path/to/triton-desktop` in the same `env`
+command. The builder exports its committed `HEAD` by default. Use
+`TRITON_DESKTOP_REF` to select a different revision.
+
+Published images start with debug SSH disabled. To enable the built-in
+password-authenticated diagnostic service, pass `TRITON_LIVE_DEBUG_SSH=1`
+when building a local image for an isolated test network.

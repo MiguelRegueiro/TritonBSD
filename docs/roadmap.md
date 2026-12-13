@@ -41,8 +41,8 @@ GhostBSD-style live root image.
 ## Workflow
 
 `Build Live Desktop Image` remains manual because image construction is large and
-slow. Regular CI builds and verifies the installer artifact without building an
-image.
+slow. Regular CI verifies the installer. The manual workflow builds the
+installer and publishes the image as a [GitHub prerelease](github-actions.md).
 
 It sets:
 

@@ -20,7 +20,7 @@ QEMU_SERIAL_LOG="${QEMU_SERIAL_LOG:-$PROJECT_DIR/artifacts/qemu-serial.log}"
 
 if [ ! -f "$IMG" ]; then
     echo "Missing image: $IMG" >&2
-    echo "Download the GitHub Actions artifact and decompress the .img.xz first." >&2
+    echo "Use scripts/download-live-release.sh RELEASE_TAG to download and verify the image." >&2
     exit 1
 fi
 

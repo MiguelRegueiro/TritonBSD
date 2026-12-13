@@ -74,10 +74,9 @@ service dbus onestart >> "$LOG" 2>&1 || true
 service seatd onestart >> "$LOG" 2>&1 || true
 service powerd onestart >> "$LOG" 2>&1 || true
 
-# Keep a panic visible and make the live system remotely inspectable before
-# the compositor starts. Hardware/watchdog resets are unaffected by this.
+# Keep a panic visible even when the compositor can't start.
 sysctl kern.panic_reboot_wait_time=-1 >> "$LOG" 2>&1 || true
-if [ -x /usr/local/sbin/triton-live-sshd ]; then
+if [ -f /usr/local/share/triton/live-debug-ssh ]; then
     /usr/local/sbin/triton-live-sshd start >> "$LOG" 2>&1 || \
         echo "Failed to start Triton live SSH; see $LOG" >&2
 fi
@@ -89,14 +88,8 @@ for module in \
     kldload -n "$module" >> "$LOG" 2>&1 || true
 done
 
-# Wi-Fi creation mirrors the known-good installed FreeBSD setup from
-# regueiro-hyprland docs/freebsd-hardware-notes.md:
-#   wlans_rtw880=wlan0
-#   create_args_wlan0="country ES regdomain ETSI"
-# The live image deliberately uses ifconfig_wlan0="up" instead of the installed
-# system's "WPA SYNCDHCP": /etc is read-only and QuickShell owns the writable
-# runtime wpa_supplicant config plus DHCP. Do not manually kldload/create/cycle
-# the rtw88 wlan here; that hit a LinuxKPI net80211 panic on this laptop.
+# rc.conf creates the rtw88 wlan for scanning. The desktop's privileged
+# helper manages wpa_supplicant and DHCP using the writable live Wi-Fi mount.
 
 service hcsecd onestart >> "$LOG" 2>&1 || true
 service bthidd onestart >> "$LOG" 2>&1 || true
@@ -109,7 +102,9 @@ clear
 echo "TritonBSD live environment"
 echo
 echo "Starting the Triton desktop on ttyv0."
-echo "SSH: triton@<live-ip> (password: triton)"
+if [ -f /usr/local/share/triton/live-debug-ssh ]; then
+    echo "Debug SSH: triton@<live-ip> (password: triton)"
+fi
 echo "Log: $LOG"
 echo
 
@@ -286,41 +281,15 @@ if ! command -v ck-launch-session >/dev/null 2>&1; then
     exit 78
 fi
 
-if command -v start-hyprland >/dev/null 2>&1; then
-    exec ck-launch-session dbus-run-session start-hyprland
+CONFIG="$XDG_CONFIG_HOME/hypr/hyprland.lua"
+if [ ! -r "$CONFIG" ]; then
+    echo "Triton Desktop configuration missing: $CONFIG"
+    exit 78
 fi
 
-if command -v Hyprland >/dev/null 2>&1; then
-    exec ck-launch-session dbus-run-session Hyprland
-fi
-
-if command -v hyprland >/dev/null 2>&1; then
-    exec ck-launch-session dbus-run-session hyprland
-fi
-
-echo "Hyprland executable not found."
-exit 127
+exec ck-launch-session dbus-run-session start-hyprland -- --config "$CONFIG"
 EOF
 chmod 755 "$TRITON_HOME/.start-hyprland"
-
-mkdir -p "$TRITON_HOME/.config/hypr"
-if [ ! -f "$TRITON_HOME/.config/hypr/hyprland.conf" ]; then
-    cat > "$TRITON_HOME/.config/hypr/hyprland.conf" <<'EOF'
-debug:disable_logs = false
-
-monitor=,preferred,auto,1
-
-exec-once = sh -c "quickshell || kitty || xterm"
-
-input {
-    kb_layout = us
-}
-
-bind = SUPER, RETURN, exec, sh -c "kitty || xterm"
-bind = SUPER, Q, killactive
-bind = SUPER, M, exit
-EOF
-fi
 
 chroot "$ROOT" /usr/sbin/chown -R triton:triton /home/triton
 

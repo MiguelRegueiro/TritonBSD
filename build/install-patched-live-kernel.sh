@@ -29,7 +29,7 @@ if ! mount | awk -v destdir="$DESTDIR" \
     exit 1
 fi
 
-BUILD_ROOT="$PROJECT_DIR/work/patched-kernel"
+BUILD_ROOT=${TRITON_KERNEL_WORK_DIR:-$PROJECT_DIR/work/patched-kernel}
 ARCHIVE="$BUILD_ROOT/src.txz"
 SOURCE_ROOT="$BUILD_ROOT/source-root"
 SRC_DIR="$SOURCE_ROOT/usr/src"
