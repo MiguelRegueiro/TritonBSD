@@ -1,0 +1,27 @@
+#!/bin/sh
+
+# FreeBSD's WirePlumber package installs a PipeWire drop-in that starts
+# WirePlumber automatically. Run both servers on Hyprland's D-Bus session.
+pipewire &
+pipewire_pid=$!
+audio_pids="$pipewire_pid"
+stop_audio() {
+    kill $audio_pids 2>/dev/null || true
+    wait $audio_pids 2>/dev/null || true
+}
+trap stop_audio EXIT
+trap 'exit 1' HUP INT TERM
+
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ] || break
+    kill -0 "$pipewire_pid" 2>/dev/null || break
+    sleep 0.1
+done
+if [ -S "$XDG_RUNTIME_DIR/pipewire-0" ]; then
+    pipewire-pulse &
+    audio_pids="$audio_pids $!"
+else
+    echo "PipeWire did not create its session socket." >&2
+fi
+
+start-hyprland -- --config /usr/local/share/triton/live-hyprland.lua

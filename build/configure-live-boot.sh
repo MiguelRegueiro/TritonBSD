@@ -254,9 +254,12 @@ if [ ! -r "$CONFIG" ]; then
     exit 78
 fi
 
-exec ck-launch-session dbus-run-session start-hyprland -- --config /usr/local/share/triton/live-hyprland.lua
+exec ck-launch-session dbus-run-session /usr/local/sbin/triton-live-desktop
 EOF
 chmod 755 "$TRITON_HOME/.start-hyprland"
+
+mkdir -p "$TRITON_HOME/.config/pulse"
+printf '%s\n' 'autospawn = no' > "$TRITON_HOME/.config/pulse/client.conf"
 
 chroot "$ROOT" /usr/sbin/chown -R triton:triton /home/triton
 
