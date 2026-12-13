@@ -185,6 +185,7 @@ if [ "$(tty 2>/dev/null || true)" = "/dev/ttyv0" ] &&
 fi
 EOF
 
+mkdir -p "$TRITON_HOME/.config/fish/conf.d"
 cat > "$TRITON_HOME/.config/fish/conf.d/triton-live-start.fish" <<'EOF'
 if test (tty 2>/dev/null) = /dev/ttyv0
     and test -x /usr/local/sbin/triton-live-start
