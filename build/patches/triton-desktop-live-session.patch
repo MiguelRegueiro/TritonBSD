@@ -89,3 +89,36 @@
 
 -/usr/bin/qs ipc --newest call audio decrease 2
 +exec qs ipc --newest call audio decrease 2
+--- desktop/quickshell/.config/quickshell/services/ExternalDrivesService.qml
++++ desktop/quickshell/.config/quickshell/services/ExternalDrivesService.qml
+@@ -120,7 +120,14 @@
+                 continue;
+             const path = lines[0].replace(/:$/, "");
+             const entry = { path: path, mountpoints: [] };
++            let readingMountpoints = false;
+             for (const line of lines.slice(1)) {
++                const trimmed = line.trim();
++                if (readingMountpoints && trimmed.startsWith("/")) {
++                    entry.mountpoints.push(trimmed);
++                    continue;
++                }
++                readingMountpoints = false;
+                 if (line.includes("PreferredDevice:")) entry.preferredDevice = fieldValue(line, "PreferredDevice");
+                 else if (line.includes("Device:")) entry.device = fieldValue(line, "Device");
+                 else if (line.includes("Drive:")) entry.drive = fieldValue(line, "Drive").replace(/^'|'$/g, "");
+@@ -132,7 +139,14 @@
+                 else if (line.includes("Size:")) entry.size = fieldValue(line, "Size");
+                 else if (line.includes("MountPoints:")) {
+                     const value = fieldValue(line, "MountPoints");
+-                    entry.mountpoints = Array.from(value.matchAll(/'([^']+)'/g), (match) => match[1]);
++                    if (value.startsWith("/")) {
++                        // udisksctl prints bytestring arrays as unquoted paths,
++                        // with further mountpoints on indented lines.
++                        entry.mountpoints = [value];
++                        readingMountpoints = true;
++                    } else {
++                        entry.mountpoints = Array.from(value.matchAll(/'([^']+)'/g), (match) => match[1]);
++                    }
+                 } else if (line.includes("CanPowerOff:")) entry.canPowerOff = fieldValue(line, "CanPowerOff") === "true";
+                 else if (line.includes("ConnectionBus:")) entry.connectionBus = fieldValue(line, "ConnectionBus");
+                 else if (line.includes("Model:")) entry.model = fieldValue(line, "Model");
