@@ -11,7 +11,7 @@ DESKTOP_REF=${TRITON_DESKTOP_REF:-$TRITON_DESKTOP_COMMIT}
 DESKTOP_DEST=/usr/local/share/triton/triton-desktop
 DEBUG_SSH=${TRITON_LIVE_DEBUG_SSH:-0}
 WORK_DIR=${WORK_DIR:-$PROJECT_DIR/work/live-setup}
-PKG_CACHE="$WORK_DIR/pkg-cache"
+PKG_CACHE=/var/cache/pkg
 
 if [ -z "$ROOT" ] || [ ! -d "$ROOT" ]; then
     echo "usage: $0 /mounted/freebsd/root" >&2
@@ -44,7 +44,11 @@ fi
 mkdir -p "$WORK_DIR"
 SOURCE_WORK=$(mktemp -d "$WORK_DIR/desktop.XXXXXX")
 DEVFS_MOUNTED=no
+PKG_CACHE_MOUNTED=no
 cleanup() {
+    if [ "$PKG_CACHE_MOUNTED" = yes ]; then
+        umount "$ROOT$PKG_CACHE"
+    fi
     if [ "$DEVFS_MOUNTED" = yes ]; then
         umount "$ROOT/dev"
     fi
@@ -72,9 +76,10 @@ tar -xf "$SOURCE_WORK/desktop.tar" -C "$ROOT$DESKTOP_DEST"
 printf '%s\n' "$DESKTOP_COMMIT" > "$ROOT/usr/local/share/triton/desktop-commit.txt"
 echo "Staged Triton Desktop $DESKTOP_COMMIT"
 
-# Reuse the desktop's FreeBSD runtime catalog alongside the live-media packages.
+# Keep the development-only Rust toolchain on the builder. The live image
+# carries the compiled installer and uses base cc to build its hardware bridge.
 PROFILE="$ROOT$DESKTOP_DEST/installer/packages/profiles/freebsd.tsv"
-awk -F '\t' '$1 ~ /^(base|core|audio|capture|terminal)$/ && NF == 2 { print $2 }' \
+awk -F '\t' '$1 ~ /^(base|core|audio|capture|terminal)$/ && NF == 2 && $2 != "rust" { print $2 }' \
     "$PROFILE" > "$SOURCE_WORK/desktop-packages"
 [ -s "$SOURCE_WORK/desktop-packages" ]
 sort -u "$PKGLIST" "$SOURCE_WORK/desktop-packages" > "$SOURCE_WORK/packages"
@@ -83,18 +88,27 @@ sort -u "$PKGLIST" "$SOURCE_WORK/desktop-packages" > "$SOURCE_WORK/packages"
 mount -t devfs devfs "$ROOT/dev"
 DEVFS_MOUNTED=yes
 
+# Run pkg scripts inside the live root and keep downloaded files outside its UFS.
+mkdir -p "$SOURCE_WORK/pkg-cache" "$ROOT$PKG_CACHE"
+mount -t nullfs "$SOURCE_WORK/pkg-cache" "$ROOT$PKG_CACHE"
+PKG_CACHE_MOUNTED=yes
+rm -f "$ROOT/etc/resolv.conf"
+cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
+
 echo "Bootstrapping pkg inside live root"
-mkdir -p "$PKG_CACHE"
-env ASSUME_ALWAYS_YES=yes pkg -o "PKG_CACHEDIR=$PKG_CACHE" -r "$ROOT" bootstrap -y
-env ASSUME_ALWAYS_YES=yes pkg -o "PKG_CACHEDIR=$PKG_CACHE" -r "$ROOT" update -f
+chroot "$ROOT" /usr/bin/env ASSUME_ALWAYS_YES=yes /usr/sbin/pkg bootstrap -y
+chroot "$ROOT" /usr/local/sbin/pkg update -f
 
 echo "Installing Triton live packages"
-# consolekit2's post-install script expects this persistent log directory.
-mkdir -p "$ROOT/var/log/ConsoleKit"
-xargs env ASSUME_ALWAYS_YES=yes pkg -o "PKG_CACHEDIR=$PKG_CACHE" -r "$ROOT" install -y < "$SOURCE_WORK/packages"
+df -hi "$ROOT"
+if ! xargs chroot "$ROOT" /usr/local/sbin/pkg install -y < "$SOURCE_WORK/packages"; then
+    df -hi "$ROOT"
+    exit 1
+fi
+umount "$ROOT$PKG_CACHE"
+PKG_CACHE_MOUNTED=no
+df -hi "$ROOT"
 
-# pkg -r does not run every package trigger inside the target root. Compile the
-# installed GSettings XML before sealing the image so GTK portals can start.
 GSETTINGS_SCHEMA_DIR=/usr/local/share/glib-2.0/schemas
 if [ ! -x "$ROOT/usr/local/bin/glib-compile-schemas" ]; then
     echo "Missing GSettings schema compiler" >&2
@@ -107,9 +121,8 @@ if [ ! -s "$ROOT$GSETTINGS_SCHEMA_DIR/gschemas.compiled" ]; then
     exit 1
 fi
 
-# pkg -r can leave the privileged D-Bus launcher in the builder's wheel group.
-# The system bus runs as messagebus and cannot activate root services such as
-# bsdisks unless that group can execute the setuid helper.
+# The system bus runs as messagebus and must be able to execute this helper
+# to activate system services such as bsdisks.
 DBUS_LAUNCH_HELPER=/usr/local/libexec/dbus-daemon-launch-helper
 if [ ! -f "$ROOT$DBUS_LAUNCH_HELPER" ]; then
     echo "Missing D-Bus launch helper: $DBUS_LAUNCH_HELPER" >&2
@@ -125,9 +138,6 @@ if [ ! -x "$ROOT/usr/local/bin/ck-launch-session" ]; then
     echo "Missing ConsoleKit session launcher" >&2
     exit 1
 fi
-
-env ASSUME_ALWAYS_YES=yes pkg -o "PKG_CACHEDIR=$PKG_CACHE" -r "$ROOT" clean -ay
-rm -rf "$PKG_CACHE"
 
 if [ -x "$ROOT/usr/local/bin/fish" ]; then
     touch "$ROOT/etc/shells"
