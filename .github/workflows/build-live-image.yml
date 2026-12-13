@@ -2,6 +2,11 @@ name: Build Live Desktop Image
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish publicly and create a Git tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,9 +56,10 @@ jobs:
             ./build/test-installer-layout.sh
             ./build/build-remix-image.sh
 
-      - name: Verify and publish prerelease
+      - name: Verify and upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           cd artifacts
           shopt -s nullglob
@@ -84,10 +90,16 @@ jobs:
           {
             printf 'TritonBSD commit: `%s`\n\n' "$GITHUB_SHA"
             printf 'Triton Desktop commit: [`%s`](https://github.com/MiguelRegueiro/triton-desktop/commit/%s)\n\n' "$desktop_commit" "$desktop_commit"
-            printf 'Download and verify the USB image with `./scripts/download-live-release.sh %s`.\n' "$tag"
+            if [[ "$PUBLISH" == true ]]; then
+              printf 'Download and verify the USB image with `./scripts/download-live-release.sh %s`.\n' "$tag"
+            else
+              printf 'Download the draft assets with `gh release download %s --repo %s`.\n' "$tag" "$GITHUB_REPOSITORY"
+            fi
           } > release-notes.md
-          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --draft \
-            --prerelease --latest=false --title "TritonBSD live test $tag" --notes-file release-notes.md
-          gh release edit "$tag" --draft=false
-          printf '### [Download the live image](%s/%s/releases/tag/%s)\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$tag" >> "$GITHUB_STEP_SUMMARY"
+          release_url=$(gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --draft \
+            --prerelease --latest=false --title "TritonBSD live test $tag" --notes-file release-notes.md)
+          if [[ "$PUBLISH" == true ]]; then
+            gh release edit "$tag" --draft=false
+            release_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
+          fi
+          printf '### [Download the live image](%s)\n' "$release_url" >> "$GITHUB_STEP_SUMMARY"

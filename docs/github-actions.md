@@ -2,13 +2,17 @@
 
 Run **Build Live Desktop Image** manually from the Actions tab. It builds and
 checks the installer and FreeBSD 15.1 amd64 live memstick in a FreeBSD VM. The
-workflow publishes the verified image as a GitHub **prerelease** with tag
-`live-<run-id>-<attempt>`. The release notes record the TritonBSD and Triton
-Desktop commits. CI and the image workflow use zero Actions artifact uploads.
+workflow uploads the verified image to a GitHub **draft release** without a
+Git tag. The release notes record both source commits and the authenticated
+download command. Enable **Publish publicly and create a Git tag** when you
+want a public prerelease. CI and the image workflow use zero Actions artifact
+uploads.
 
 Each release includes `SHA256SUMS` and either one compressed memstick
 `TritonBSD-15.1-RELEASE-amd64-live-memstick.img.xz` or numbered parts if the
 compressed image exceeds the release asset limit.
+
+For a public prerelease, use:
 
 ```sh
 ./scripts/download-live-release.sh RELEASE_TAG
