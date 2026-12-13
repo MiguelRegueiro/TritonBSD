@@ -6,7 +6,7 @@ PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 . "$PROJECT_DIR/build/triton.env"
 
 # Build in the native FreeBSD VM. The memstick omits the compiler toolchain.
-pkg install -y linux-rl9-devtools
+pkg install -y linux-rl9-devtools e2fsprogs bison
 service linux onestart
 
 BUILD_USER=$(pw usershow -u 1000 2>/dev/null | cut -d: -f1)
