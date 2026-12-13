@@ -23,7 +23,9 @@ if [ "$(id -u)" -eq 0 ]; then
     } >> "$LOG" 2>&1
 
     template=/usr/local/share/triton/live-home-template
-    mkdir -p /tmp/triton-runtime 2>/dev/null || true
+    # FreeBSD AF_UNIX paths are limited to 103 bytes. Hyprland appends
+    # its instance signature and a socket name under XDG_RUNTIME_DIR.
+    install -d -o triton -g triton -m 0700 /tmp/trt
     if ! mount | grep -q ' on /home/triton '; then
         echo "Preparing writable live home" >> "$LOG"
         mdmfs -s 1024m -p 0755 -w triton:triton auto /home/triton >> "$LOG" 2>&1 || \
@@ -33,13 +35,23 @@ if [ "$(id -u)" -eq 0 ]; then
         fi
     fi
     mkdir -p \
-        /tmp/triton-runtime \
+        /tmp/trt \
         /home/triton/.cache/hyprland \
         /home/triton/.cache/hyprland/crashreports \
         /home/triton/.local/state \
         /home/triton/.local/share
-    chown -R triton:triton /home/triton /tmp/triton-runtime 2>/dev/null || true
-    chmod 700 /tmp/triton-runtime /home/triton/.cache /home/triton/.local/state /home/triton/.local/share 2>/dev/null || true
+    chown -R triton:triton /home/triton /tmp/trt 2>/dev/null || true
+    chmod 700 /tmp/trt /home/triton/.cache /home/triton/.local/state /home/triton/.local/share 2>/dev/null || true
+
+    flatpak_store=/usr/local/share/triton/live-flatpak-store
+    flatpak_live_home=/home/triton/.local/share/freebsd-flatpak
+    if [ -d "$flatpak_store" ] && ! mount | grep -q " on $flatpak_live_home "; then
+        mount -t unionfs -o below,noatime,nosuid "$flatpak_store" "$flatpak_live_home" >> "$LOG" 2>&1 ||
+            echo "Could not mount the offline Flatpak applications. See $LOG." >&2
+    fi
+
+    /usr/local/sbin/triton-live-sshd start >> "$LOG" 2>&1 ||
+        echo "Failed to start Triton live SSH. See $LOG." >&2
 
     service dbus onestart >> "$LOG" 2>&1 || true
     service seatd onestart >> "$LOG" 2>&1 || true
@@ -51,7 +63,7 @@ if [ "$(id -u)" -eq 0 ]; then
     export HOME=/home/triton
     export USER=triton
     export LOGNAME=triton
-    export XDG_RUNTIME_DIR=/tmp/triton-runtime
+    export XDG_RUNTIME_DIR=/tmp/trt
     export XDG_CONFIG_HOME=/home/triton/.config
     export XDG_CACHE_HOME=/home/triton/.cache
     export XDG_DATA_HOME=/home/triton/.local/share

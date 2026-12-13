@@ -9,7 +9,7 @@ DESKTOP_REPO=${TRITON_DESKTOP_REPO:-$TRITON_DESKTOP_UPSTREAM}
 DESKTOP_SOURCE=${TRITON_DESKTOP_SOURCE:-}
 DESKTOP_REF=${TRITON_DESKTOP_REF:-$TRITON_DESKTOP_COMMIT}
 DESKTOP_DEST=/usr/local/share/triton/triton-desktop
-DEBUG_SSH=${TRITON_LIVE_DEBUG_SSH:-0}
+SSH_PUBLIC_KEY_FILE=${TRITON_LIVE_SSH_PUBLIC_KEY_FILE:-}
 WORK_DIR=${WORK_DIR:-$PROJECT_DIR/work/live-setup}
 PKG_CACHE=/var/cache/pkg
 
@@ -33,10 +33,12 @@ if [ ! -f "$PKGLIST" ]; then
     exit 1
 fi
 
-case "$DEBUG_SSH" in
-    0|1) ;;
-    *) echo "TRITON_LIVE_DEBUG_SSH must be 0 or 1" >&2; exit 1 ;;
-esac
+if [ -n "$SSH_PUBLIC_KEY_FILE" ]; then
+    # Accept a single OpenSSH public key without authorized_keys options.
+    awk 'NR != 1 || $1 !~ /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com)$/ { exit 1 }
+         END { if (NR != 1) exit 1 }' "$SSH_PUBLIC_KEY_FILE"
+    ssh-keygen -lf "$SSH_PUBLIC_KEY_FILE" >/dev/null
+fi
 
 if ! command -v git >/dev/null 2>&1; then
     env ASSUME_ALWAYS_YES=yes pkg install -y git
@@ -109,6 +111,8 @@ echo "Bootstrapping pkg inside live root"
 chroot "$ROOT" /usr/bin/env ASSUME_ALWAYS_YES=yes /usr/sbin/pkg bootstrap -y
 chroot "$ROOT" /usr/local/sbin/pkg update -f
 
+# linux_base-rl9 checks for the Linux ABI in the running builder kernel.
+kldload -n linux64
 echo "Installing Triton live packages"
 df -hi "$ROOT"
 if ! xargs chroot "$ROOT" /usr/local/sbin/pkg install -y < "$SOURCE_WORK/packages"; then
@@ -165,11 +169,9 @@ fi
 
 # The local credential also lets the live user unlock the desktop.
 printf '%s\n' triton | chroot "$ROOT" /usr/sbin/pw usermod triton -h 0
-DEBUG_SSH_MARKER="$ROOT/usr/local/share/triton/live-debug-ssh"
-if [ "$DEBUG_SSH" = 1 ]; then
-    install -o root -g wheel -m 0444 /dev/null "$DEBUG_SSH_MARKER"
-else
-    rm -f "$DEBUG_SSH_MARKER"
+if [ -n "$SSH_PUBLIC_KEY_FILE" ]; then
+    install -d -o 1000 -m 0700 "$ROOT/home/triton/.ssh"
+    install -o 1000 -m 0600 "$SSH_PUBLIC_KEY_FILE" "$ROOT/home/triton/.ssh/authorized_keys"
 fi
 
 for group in wheel operator video seatd realtime; do
@@ -216,13 +218,20 @@ as_live_user /bin/sh -eu -c '
     test "$launcher" = "$1/compositors/hyprland/hypr/.config/hypr/scripts/start-session-quickshell"
 ' sh "$DESKTOP_DEST"
 chroot "$ROOT" "$DESKTOP_DEST/installer/platforms/freebsd/install-privileged-helper.sh"
-WIFI_MOUNT='tmpfs /usr/local/etc/triton-desktop tmpfs rw,mode=0755,size=4m 0 0'
-if ! grep -Fxq "$WIFI_MOUNT" "$ROOT/etc/fstab"; then
-    printf '%s\n' "$WIFI_MOUNT" >> "$ROOT/etc/fstab"
-fi
+"$PROJECT_DIR/build/install-live-flatpak.sh" "$ROOT"
+mkdir -p "$ROOT/media"
+for entry in \
+    'tmpfs /usr/local/etc/triton-desktop tmpfs rw,mode=0755,size=4m 0 0' \
+    'tmpfs /media tmpfs rw,mode=0755,size=4m 0 0'
+do
+    if ! grep -Fxq "$entry" "$ROOT/etc/fstab"; then
+        printf '%s\n' "$entry" >> "$ROOT/etc/fstab"
+    fi
+done
 
 echo "Enabling live desktop services"
 sysrc -f "$ROOT/etc/rc.conf" sshd_enable=NO
+sysrc -f "$ROOT/etc/rc.conf" linux_enable=YES
 sysrc -f "$ROOT/etc/rc.conf" dbus_enable=NO
 sysrc -f "$ROOT/etc/rc.conf" seatd_enable=NO
 sysrc -f "$ROOT/etc/rc.conf" devfs_enable=YES

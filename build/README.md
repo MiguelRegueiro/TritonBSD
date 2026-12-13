@@ -84,7 +84,7 @@ regular user, then run the remix as root with the live options.
 ./build/build-installer.sh
 ./build/test-installer-layout.sh
 doas env TRITON_WITH_LIVE_DESKTOP=1 TRITON_IMAGE_FLAVOR=live \
-    TRITON_IMAGE_SIZE=12G ./build/build-remix-image.sh
+    TRITON_IMAGE_SIZE=20G ./build/build-remix-image.sh
 ```
 
 The output is under `artifacts/`. The desktop commit is pinned in
@@ -94,6 +94,15 @@ The output is under `artifacts/`. The desktop commit is pinned in
 command. The builder exports its committed `HEAD` by default. Use
 `TRITON_DESKTOP_REF` to select a different revision.
 
-Published images start with debug SSH disabled. To enable the built-in
-password-authenticated diagnostic service, pass `TRITON_LIVE_DEBUG_SSH=1`
-when building a local image for an isolated test network.
+The live image starts OpenSSH for the `triton` account with public-key
+authentication. Set the workflow dispatch input `ssh_public_key` to your
+client's public key, or pass `TRITON_LIVE_SSH_PUBLIC_KEY_FILE=/path/to/key.pub`
+when building locally. You can also append your public key to
+`~/.ssh/authorized_keys` in the live console using `umask 077` and
+`mkdir -p ~/.ssh`. Find the live system's address with `ifconfig` and connect
+with `ssh triton@<live-ip>`. The live image generates host keys each boot.
+
+The live build installs FreeBSD Flatpak, Zen Browser, LocalSend, and their
+runtimes before compression. They are available offline in the live session.
+The image uses a 20 GiB USB layout. During a live boot, the app store is read
+from the USB with new writes going to the temporary live home.

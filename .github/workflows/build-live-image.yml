@@ -7,6 +7,9 @@ on:
         description: Publish publicly and create a Git tag
         type: boolean
         default: false
+      ssh_public_key:
+        description: Optional OpenSSH public key for the live triton account
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +26,14 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+
+      - name: Stage live SSH public key
+        env:
+          SSH_PUBLIC_KEY: ${{ inputs.ssh_public_key }}
+        run: |
+          if [ -n "$SSH_PUBLIC_KEY" ]; then
+            printf '%s\n' "$SSH_PUBLIC_KEY" > live-ssh.pub
+          fi
 
       - name: Build installer and live memstick in FreeBSD VM
         uses: vmactions/freebsd-vm@83b151f58c6047089f4c80eb5ba2039d158ce093 # v1
@@ -47,8 +58,10 @@ jobs:
             export WORK_DIR="$scratch/remix"
             export TRITON_WITH_LIVE_DESKTOP=1
             export TRITON_IMAGE_FLAVOR=live
-            export TRITON_IMAGE_SIZE=12G
-            export TRITON_LIVE_DEBUG_SSH=0
+            export TRITON_IMAGE_SIZE=20G
+            if [ -f "$project_dir/live-ssh.pub" ]; then
+              export TRITON_LIVE_SSH_PUBLIC_KEY_FILE="$project_dir/live-ssh.pub"
+            fi
             export ARTIFACT_DIR="$project_dir/artifacts"
             freebsd-version
             df -h /var/tmp

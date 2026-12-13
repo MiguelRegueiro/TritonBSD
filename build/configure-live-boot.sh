@@ -46,7 +46,7 @@ chmod 664 "$LOG" 2>/dev/null || true
     echo "Preparing writable runtime paths"
 } >> "$LOG" 2>&1
 
-mkdir -p /tmp/install_etc /tmp/triton-runtime 2>/dev/null || true
+mkdir -p /tmp/install_etc /tmp/trt 2>/dev/null || true
 [ -f /tmp/resolv.conf ] || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /tmp/resolv.conf
 
 echo "Preparing the TritonBSD live desktop."
@@ -55,17 +55,9 @@ service powerd onestart >> "$LOG" 2>&1 || true
 
 # Keep a panic visible even when the compositor can't start.
 sysctl kern.panic_reboot_wait_time=-1 >> "$LOG" 2>&1 || true
-if [ -f /usr/local/share/triton/live-debug-ssh ]; then
-    /usr/local/sbin/triton-live-sshd start >> "$LOG" 2>&1 || \
-        echo "Failed to start Triton live SSH; see $LOG" >&2
-fi
-
 service hcsecd onestart >> "$LOG" 2>&1 || true
 service bthidd onestart >> "$LOG" 2>&1 || true
 
-if [ -f /usr/local/share/triton/live-debug-ssh ]; then
-    echo "Debug SSH: triton@<live-ip> (password: triton)"
-fi
 echo "Log: $LOG"
 echo
 
@@ -173,7 +165,7 @@ export PATH
 export HOME="${HOME:-/home/triton}"
 export USER="${USER:-triton}"
 export LOGNAME="${LOGNAME:-triton}"
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/triton-runtime}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/trt}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-/home/triton/.cache}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-/home/triton/.local/share}"

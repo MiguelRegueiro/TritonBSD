@@ -1,26 +1,53 @@
 --- compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper
 +++ compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper
-@@ -57 +57,5 @@
+@@ -54,7 +54,11 @@
+     wallpaper=$action
+ fi
+
 -wallpaper=$(realpath -e -- "$wallpaper")
 +if [[ ! -f "$wallpaper" ]]; then
 +    printf 'Wallpaper file does not exist: %s\n' "$wallpaper" >&2
 +    exit 2
 +fi
 +wallpaper=$(realpath -- "$wallpaper")
-@@ -68,2 +71,0 @@
+ case "$wallpaper" in
+     "$wallpaper_dir"/*) ;;
+     *) printf 'Wallpaper must be inside %s\n' "$wallpaper_dir" >&2; exit 2 ;;
+@@ -65,17 +69,22 @@
+     *) printf 'Unsupported wallpaper format: %s\n' "$wallpaper" >&2; exit 2 ;;
+ esac
+
 -printf '%s\n' "$wallpaper" > "$state"
 -
-@@ -71 +73,2 @@
+-if ! hyprctl hyprpaper listactive >/dev/null 2>&1; then
 -    hyprpaper 9>&- >/dev/null 2>&1 &
-+    wallpaper_log="${XDG_RUNTIME_DIR:-$state_dir}/triton-hyprpaper.log"
+-    for _ in 1 2 3 4 5 6 7 8 9 10; do
+-        if hyprctl hyprpaper listactive >/dev/null 2>&1; then
+-            break
+-        fi
+-        sleep 0.1
+-    done
++socket="${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}/.hyprpaper.sock"
++wallpaper_log="$XDG_RUNTIME_DIR/triton-hyprpaper.log"
++if [[ ! -S "$socket" ]]; then
 +    hyprpaper 9>&- >"$wallpaper_log" 2>&1 &
-@@ -81 +84,5 @@
+ fi
+
+-# Hyprpaper 0.8+ loads the image as part of the wallpaper request.
 -hyprctl hyprpaper wallpaper ",$wallpaper"
-+if ! reply=$(hyprctl hyprpaper wallpaper ",$wallpaper") || [[ "$reply" != ok ]]; then
-+    printf 'Hyprpaper could not apply the wallpaper: %s\n' "$reply" >&2
-+    exit 1
-+fi
-+printf '%s\n' "$wallpaper" > "$state"
++# IPC can become reachable before Hyprpaper has bound its Wayland outputs.
++reply=
++for _ in {1..30}; do
++    if [[ -S "$socket" ]] && reply=$(hyprctl hyprpaper wallpaper ",$wallpaper" 2>&1) &&
++        [[ "$reply" == ok ]]; then
++        printf '%s\n' "$wallpaper" > "$state"
++        exit 0
++    fi
++    sleep 0.1
++done
++
++printf 'Hyprpaper could not apply the wallpaper: %s. See %s\n' "$reply" "$wallpaper_log" >&2
++exit 1
 --- compositors/hyprland/hypr/.config/hypr/conf/monitors.lua
 +++ compositors/hyprland/hypr/.config/hypr/conf/monitors.lua
 @@ -14 +14,2 @@
@@ -34,3 +61,31 @@
 @@ -91 +92 @@
 -            font.family: Theme.fontUi
 +            font.family: wsRow.cjkFont && /^[一二三四五六七八九十]+$/.test(text) ? wsRow.cjkFont : Theme.fontUi
+--- compositors/hyprland/hypr/.config/hypr/scripts/brightness-up.sh
++++ compositors/hyprland/hypr/.config/hypr/scripts/brightness-up.sh
+@@ -1,3 +1,3 @@
+ #!/usr/bin/env bash
+
+-/usr/bin/qs ipc --newest call brightness increase
++exec qs ipc --newest call brightness increase
+--- compositors/hyprland/hypr/.config/hypr/scripts/brightness-down.sh
++++ compositors/hyprland/hypr/.config/hypr/scripts/brightness-down.sh
+@@ -1,3 +1,3 @@
+ #!/usr/bin/env bash
+
+-/usr/bin/qs ipc --newest call brightness decrease
++exec qs ipc --newest call brightness decrease
+--- compositors/hyprland/hypr/.config/hypr/scripts/vol-up.sh
++++ compositors/hyprland/hypr/.config/hypr/scripts/vol-up.sh
+@@ -1,3 +1,3 @@
+ #!/usr/bin/env bash
+
+-/usr/bin/qs ipc --newest call audio increase 2
++exec qs ipc --newest call audio increase 2
+--- compositors/hyprland/hypr/.config/hypr/scripts/vol-down.sh
++++ compositors/hyprland/hypr/.config/hypr/scripts/vol-down.sh
+@@ -1,3 +1,3 @@
+ #!/usr/bin/env bash
+
+-/usr/bin/qs ipc --newest call audio decrease 2
++exec qs ipc --newest call audio decrease 2

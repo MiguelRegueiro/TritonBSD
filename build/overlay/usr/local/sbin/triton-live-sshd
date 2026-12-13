@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-KEY_DIR=${TRITON_LIVE_SSH_KEY_DIR:-/tmp/triton-ssh}
+KEY_DIR=${TRITON_LIVE_SSH_KEY_DIR:-/var/run/triton-ssh}
 CONFIG=${TRITON_LIVE_SSHD_CONFIG:-$KEY_DIR/sshd_config}
 PIDFILE=${TRITON_LIVE_SSHD_PIDFILE:-$KEY_DIR/sshd.pid}
 SSHD=${SSHD:-/usr/sbin/sshd}
@@ -15,32 +15,26 @@ need_root() {
 }
 
 make_keys() {
-    mkdir -p "$KEY_DIR"
-    chmod 700 "$KEY_DIR"
+    install -d -o root -g wheel -m 0700 "$KEY_DIR"
 
-    for alg in rsa ecdsa ed25519; do
-        key="$KEY_DIR/ssh_host_${alg}_key"
-        if [ ! -f "$key" ]; then
-            "$SSH_KEYGEN" -q -t "$alg" -f "$key" -N ""
-        fi
-    done
+    key="$KEY_DIR/ssh_host_ed25519_key"
+    if [ ! -f "$key" ]; then
+        "$SSH_KEYGEN" -q -t ed25519 -f "$key" -N ""
+    fi
 
     cat > "$CONFIG" <<EOF
 Port 22
 ListenAddress 0.0.0.0
 ListenAddress ::
-HostKey $KEY_DIR/ssh_host_rsa_key
-HostKey $KEY_DIR/ssh_host_ecdsa_key
 HostKey $KEY_DIR/ssh_host_ed25519_key
 PidFile $PIDFILE
 AuthorizedKeysFile .ssh/authorized_keys
-PasswordAuthentication yes
+AuthenticationMethods publickey
+PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
 UsePAM yes
-X11Forwarding no
-AllowTcpForwarding no
-PermitTunnel no
+DisableForwarding yes
 PermitUserEnvironment no
 AllowUsers triton
 MaxAuthTries 3
@@ -67,7 +61,7 @@ start_sshd() {
     "$SSHD" -f "$CONFIG" -t
     "$SSHD" -f "$CONFIG"
     echo "triton live sshd started"
-    echo "login: triton (live password configured at image build time)"
+    echo "SSH login: triton (public key)"
 }
 
 stop_sshd() {
