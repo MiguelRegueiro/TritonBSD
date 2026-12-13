@@ -3,6 +3,11 @@
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
 export PATH
 
+# FreeBSD starts rc.local on the console before getty assigns TERM.
+if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" = dumb ]; then
+    export TERM=xterm
+fi
+
 LOG="${TRITON_LIVE_LOG:-/tmp/triton-live.log}"
 
 if [ "$(id -u)" -eq 0 ]; then
