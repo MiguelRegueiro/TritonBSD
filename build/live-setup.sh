@@ -76,15 +76,23 @@ tar -xf "$SOURCE_WORK/desktop.tar" -C "$ROOT$DESKTOP_DEST"
 printf '%s\n' "$DESKTOP_COMMIT" > "$ROOT/usr/local/share/triton/desktop-commit.txt"
 echo "Staged Triton Desktop $DESKTOP_COMMIT"
 
+# The release's memstick is built without the FreeBSD C toolchain. Reuse
+# Desktop's compiler entry point on the matching FreeBSD builder.
+HOME="$SOURCE_WORK" TRITON_DESKTOP_DIR="$ROOT$DESKTOP_DEST" \
+    TRITON_HARDWARE_OUTPUT="$SOURCE_WORK/triton-freebsd-hardware" \
+    "$ROOT$DESKTOP_DEST/desktop/platforms/freebsd/.local/bin/triton-freebsd-build-hardware"
+patch -d "$ROOT$DESKTOP_DEST" -p0 --forward --batch \
+    < "$PROJECT_DIR/build/patches/triton-desktop-prebuilt-hardware.patch"
+
 # Keep the development-only Rust toolchain on the builder. The live image
-# carries the compiled installer and uses base cc to build its hardware bridge.
+# carries the compiled installer and hardware bridge.
 PROFILE="$ROOT$DESKTOP_DEST/installer/packages/profiles/freebsd.tsv"
 awk -F '\t' '$1 ~ /^(base|core|audio|capture|terminal)$/ && NF == 2 && $2 != "rust" { print $2 }' \
     "$PROFILE" > "$SOURCE_WORK/desktop-packages"
 [ -s "$SOURCE_WORK/desktop-packages" ]
 sort -u "$PKGLIST" "$SOURCE_WORK/desktop-packages" > "$SOURCE_WORK/packages"
 
-# Stow, the compiler, and user scripts need the standard devices in the chroot.
+# Package scripts and Stow need the standard devices in the chroot.
 mount -t devfs devfs "$ROOT/dev"
 DEVFS_MOUNTED=yes
 
@@ -177,9 +185,9 @@ chmod 0440 "$ROOT/usr/local/etc/doas.conf"
 if ! chroot "$ROOT" /usr/bin/env PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin /bin/sh -eu -c '
     version=$(pkg query "%v" hyprland)
     [ -n "$version" ] && [ "$(pkg version -t "$version" 0.55.0)" != "<" ] &&
-        command -v start-hyprland >/dev/null && command -v qs >/dev/null && command -v cc >/dev/null
+        command -v start-hyprland >/dev/null && command -v qs >/dev/null
 '; then
-    echo "The live root requires Lua-capable Hyprland (0.55+), Quickshell (qs), and cc." >&2
+    echo "The live root requires Lua-capable Hyprland (0.55+) and Quickshell (qs)." >&2
     exit 1
 fi
 
@@ -190,7 +198,11 @@ as_live_user() {
         HOME=/home/triton USER=triton LOGNAME=triton \
         PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin "$@"
 }
-as_live_user "$DESKTOP_DEST/install.sh" --config-only
+BRIDGE_STAGE=/tmp/triton-freebsd-hardware
+install -o root -g wheel -m 0555 "$SOURCE_WORK/triton-freebsd-hardware" "$ROOT$BRIDGE_STAGE"
+as_live_user /usr/bin/env TRITON_FREEBSD_HARDWARE_BINARY="$BRIDGE_STAGE" \
+    "$DESKTOP_DEST/install.sh" --config-only
+rm -f "$ROOT$BRIDGE_STAGE"
 
 # Confirm that the bootstrap files resolve from the eventual live home.
 as_live_user /bin/sh -eu -c '

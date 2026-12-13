@@ -1,0 +1,11 @@
+--- desktop/platforms/freebsd/.local/bin/triton-freebsd-build-hardware
++++ desktop/platforms/freebsd/.local/bin/triton-freebsd-build-hardware
+@@ -10,5 +10,8 @@
+ mkdir -p "$HOME/.local/bin"
+ output=${TRITON_HARDWARE_OUTPUT:-$HOME/.local/bin/triton-freebsd-hardware}
++if [ -n "${TRITON_FREEBSD_HARDWARE_BINARY:-}" ]; then
++    exec install -m 0555 "$TRITON_FREEBSD_HARDWARE_BINARY" "$output"
++fi
+ exec cc -O2 -pipe -std=c11 -Wall -Wextra -Werror \
+     -o "$output" \
+     "$repo_dir/desktop/platforms/src/freebsd/triton-freebsd-hardware.c"
