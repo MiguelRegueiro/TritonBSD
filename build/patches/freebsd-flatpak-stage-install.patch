@@ -1,0 +1,36 @@
+--- scripts/install.sh
++++ scripts/install.sh
+@@ -431,5 +431,7 @@
+
+-INSTALL_BIN=/usr/local/bin
+-INSTALL_LIBEXEC=/usr/local/libexec/freebsd-flatpak
+-INSTALL_LICENSES=/usr/local/share/licenses/freebsd-flatpak
++STAGE_ROOT=${TRITON_FLATPAK_STAGE_ROOT:-}
++INSTALL_BIN="$STAGE_ROOT/usr/local/bin"
++INSTALL_LIBEXEC="$STAGE_ROOT/usr/local/libexec/freebsd-flatpak"
++INSTALL_LICENSES="$STAGE_ROOT/usr/local/share/licenses/freebsd-flatpak"
++INSTALL_RC_DIR="$STAGE_ROOT/usr/local/etc/rc.d"
+ HELPER_BUILD_DIR=target/release/freebsd-flatpak-helpers
+@@ -662,3 +664,3 @@
+ run_logged "Installation directory creation" install -d -o root -g wheel -m 755 \
+-    "$INSTALL_BIN" "$INSTALL_LIBEXEC" "$INSTALL_LIBEXEC/linux-bin" "$INSTALL_LICENSES"
++    "$INSTALL_BIN" "$INSTALL_LIBEXEC" "$INSTALL_LIBEXEC/linux-bin" "$INSTALL_LICENSES" "$INSTALL_RC_DIR"
+ run_logged "CLI installation" install -o root -g wheel -m 755 \
+@@ -674,5 +676,3 @@
+ run_logged "Nested secure launch service installation" install -o root -g wheel -m 755 \
+-    scripts/freebsd-flatpak-secure-launch.rc /usr/local/etc/rc.d/freebsd_flatpak_secure_launch
+-run_logged "Nested secure launch service restart" /bin/sh -c \
+-    "service freebsd_flatpak_secure_launch restart || service freebsd_flatpak_secure_launch start"
++    scripts/freebsd-flatpak-secure-launch.rc "$INSTALL_RC_DIR/freebsd_flatpak_secure_launch"
+ run_logged "Private libostree installation" install -o root -g wheel -m 755 \
+@@ -704,4 +704,8 @@
+
+-run_logged "Installed CLI dependency check" /bin/sh -c \
+-    "ldd_output=\$(ldd '$INSTALL_BIN/flatpak'); printf '%s\\n' \"\$ldd_output\"; if printf '%s\\n' \"\$ldd_output\" | grep -q 'not found'; then exit 1; fi"
++if [ -z "$STAGE_ROOT" ]; then
++    run_logged "Installed CLI dependency check" /bin/sh -c \
++        "ldd_output=\$(ldd '$INSTALL_BIN/flatpak'); printf '%s\\n' \"\$ldd_output\"; if printf '%s\\n' \"\$ldd_output\" | grep -q 'not found'; then exit 1; fi"
++    run_logged "Nested secure launch service restart" /bin/sh -c \
++        "service freebsd_flatpak_secure_launch restart || service freebsd_flatpak_secure_launch start"
++fi
+ phase_finish 0

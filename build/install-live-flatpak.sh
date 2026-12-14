@@ -21,18 +21,13 @@ trap 'exit 1' HUP INT TERM
 git init -q "$SOURCE"
 git -C "$SOURCE" fetch --no-tags --depth 1 "$TRITON_FLATPAK_UPSTREAM" "$TRITON_FLATPAK_COMMIT"
 git -C "$SOURCE" checkout --detach FETCH_HEAD
+patch -d "$SOURCE" -p0 --forward --batch \
+    < "$PROJECT_DIR/build/patches/freebsd-flatpak-stage-install.patch"
 chown -R "$BUILD_USER" "$SOURCE"
 (
     cd "$SOURCE"
-    env DOAS_USER="$BUILD_USER" ./scripts/install.sh --verbose
+    env DOAS_USER="$BUILD_USER" TRITON_FLATPAK_STAGE_ROOT="$ROOT" ./scripts/install.sh --verbose
 )
-
-install -d "$ROOT/usr/local/share/licenses" "$ROOT/usr/local/etc/rc.d"
-for entry in bin/flatpak libexec/freebsd-flatpak share/licenses/freebsd-flatpak \
-    etc/rc.d/freebsd_flatpak_secure_launch
-do
-    cp -pR "/usr/local/$entry" "$ROOT/usr/local/$entry"
-done
 
 # Insulate the guest from the builder's loader and verify the installed libraries.
 chroot "$ROOT" /bin/sh -eu -c '
@@ -52,7 +47,7 @@ as_live_user() {
 
 for app in app.zen_browser.zen org.localsend.localsend_app; do
     echo "Installing $app and its runtime into the live image"
-    as_live_user /usr/local/bin/flatpak install -y flathub "$app"
+    as_live_user /usr/bin/timeout 30m /usr/local/bin/flatpak install -y flathub "$app"
     as_live_user /usr/local/bin/flatpak info "$app"
     as_live_user /bin/test -r "/home/triton/.local/share/applications/$app.desktop"
 done
