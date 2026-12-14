@@ -55,6 +55,10 @@ if [ "$(id -u)" -eq 0 ]; then
         echo "Failed to start Triton live SSH. See $LOG." >&2
 
     service dbus onestart >> "$LOG" 2>&1 || true
+    if [ -x /usr/local/etc/rc.d/freebsd_flatpak_secure_launch ]; then
+        service freebsd_flatpak_secure_launch onestart >> "$LOG" 2>&1 ||
+            echo "Failed to start the FreeBSD Flatpak launch service. See $LOG." >&2
+    fi
     service seatd onestart >> "$LOG" 2>&1 || true
 
     if [ -x /usr/local/sbin/triton-gpu-preflight ]; then
